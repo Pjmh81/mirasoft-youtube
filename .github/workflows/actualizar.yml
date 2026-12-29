@@ -1,0 +1,30 @@
+name: Motor de YouTube
+on:
+  push: { branches: [main] }      # al subirlo se pone en marcha solo
+  schedule: [{ cron: '17 */6 * * *' }]
+  workflow_dispatch:
+permissions: { contents: write, actions: write }
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - name: Compilar y probar
+        id: c
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          export ANTERIOR=$(gh release download -p ytmodule.json -O - 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin)["huella"])' || true)
+          # YouTube suele pedir «no soy un robot» a los servidores de GitHub: solo eso no impide publicar
+          ./construir.sh 2>&1 | tee registro.txt || {
+            if grep -q '^FALLA' registro.txt && ! grep '^FALLA' registro.txt | grep -qvi 'robot\|ReCaptcha\|SignInConfirm\|not a bot'; then SIN_PRUEBA=1 ./construir.sh; else exit 1; fi; }
+        shell: bash -o pipefail {0}
+      - name: Publicar
+        if: steps.c.outputs.nuevo == 'si'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "b${{ steps.c.outputs.build }}" salida/ytmodule.json salida/ytmodule.ytm --latest --title "Motor ${{ steps.c.outputs.build }}" --notes "Actualización automática"
+      - name: Mantener activa la programación
+        if: github.event_name == 'schedule'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/actualizar.yml/enable" || true

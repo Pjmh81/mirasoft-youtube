@@ -1,0 +1,14 @@
+/** Prueba el motor recién compilado contra YouTube de verdad: si algo falla, el módulo no se publica. */
+import com.mirasoft.iptv.*; import java.util.*; import java.net.http.*; import java.net.*;
+public class Prueba { public static void main(String[] a) throws Exception {
+ HttpClient c=HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
+ YtHttp h=(m,u,hd,b)->{ try{ HttpRequest.Builder r=HttpRequest.newBuilder(URI.create(u)); boolean ua=false; if(hd!=null) for(var e:hd.entrySet()) for(String v:e.getValue()){ if(e.getKey().equalsIgnoreCase("User-Agent"))ua=true; try{r.header(e.getKey(),v);}catch(Exception x){} } if(!ua) r.header("User-Agent","Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0");
+  r.method(m,b!=null?HttpRequest.BodyPublishers.ofByteArray(b):HttpRequest.BodyPublishers.noBody()); var q=c.send(r.build(),HttpResponse.BodyHandlers.ofString()); YtHttpResult x=new YtHttpResult(); x.code=q.statusCode(); x.message=""; x.headers=new HashMap<>(); q.headers().map().forEach((k,v)->x.headers.put(k,new ArrayList<>(v))); x.body=q.body(); x.finalUrl=q.uri().toString(); return x; }catch(InterruptedException e){throw new java.io.IOException(e);} };
+ YtEngine e=new com.mirasoft.ytmod.Engine(); e.init(h); e.locale("es","NI");
+ t("search",()->e.search("cumbia nicaragua")); t("page",()->e.searchPage("noticias","videos","")); t("music",()->e.searchMusic("shakira","songs")); t("trend",()->e.trending());
+ t("resolve",()->{ String s=e.resolveMax("https://www.youtube.com/watch?v=dQw4w9WgXcQ",false,1080); org.json.JSONObject o=new org.json.JSONObject(s); if(o.optString("url").isEmpty()) throw new RuntimeException("sin dirección de vídeo: "+o.optString("err"));
+  HttpRequest.Builder r=HttpRequest.newBuilder(URI.create(o.getString("url"))).header("Range","bytes=0-2047").header("User-Agent","com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"); int c2=c.send(r.build(),HttpResponse.BodyHandlers.ofByteArray()).statusCode(); System.out.println("      el vídeo responde "+c2); return s; }); t("channel",()->e.channel("https://www.youtube.com/channel/UCuAXFkgsw1L7xaCfnd5JJOw")); System.exit(bad>0?1:0);}
+ interface F{String g() throws Exception;} static int bad=0;
+ /** Tres intentos: YouTube a veces contesta vacío. La música y las tendencias avisan, pero no impiden publicar un motor que sí abre los vídeos. */
+ static void t(String n,F f) throws Exception { Throwable x=null; for(int i=0;i<3;i++){ if(i>0) Thread.sleep(4000); try{String s=f.g(); if(s.length()<200) throw new RuntimeException("respuesta vacía: "+s); System.out.println("bien  "+n+" ("+s.length()+" letras)"); return;}catch(Throwable e){x=e;} }
+  boolean soft=n.equals("music")||n.equals("trend"); if(!soft) bad++; System.out.println((soft?"AVISO ":"FALLA ")+n+" "+x+" "+(x.getStackTrace().length>0?x.getStackTrace()[0]:"")); } }
