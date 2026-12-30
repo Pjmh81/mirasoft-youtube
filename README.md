@@ -8,4 +8,4 @@ Debe ser público, porque las apps no pueden leer de uno privado. No contiene da
 
 ## RClone con TeraBox
 
-Cada 6 horas mira si hay una versión nueva de [RClone](https://github.com/rclone/rclone). Si la hay, la compila con el módulo TeraBox (de [x1arch/rclone](https://github.com/x1arch/rclone)) y la publica en la versión «rclone» de esta misma página. Las apps la bajan solas, comprueban su huella y la prueban antes de usarla.
+Cada 6 horas mira si hay una versión nueva de [RClone](https://github.com/rclone/rclone). Si la hay, la compila con el módulo TeraBox (de [x1arch/rclone](https://github.com/x1arch/rclone)) y la publica en la versión «rclone» de esta misma página. Hay versiones para Android (MiraSoft Box) y para Windows y Debian (MiraSoft Drive). Las apps la bajan solas, comprueban su huella y la prueban antes de usarla.

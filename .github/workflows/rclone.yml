@@ -17,7 +17,7 @@ jobs:
           N=$(gh api repos/rclone/rclone/releases/latest --jq .tag_name)
           [[ "$N" =~ ^v[0-9]+(\.[0-9]+)+$ ]] || { echo "Versión rara: $N"; exit 1; }
           R=$(sed -n 's/.*REV=\([0-9]*\).*/\1/p' rclone/construir.sh | head -1)
-          A=$(gh release download rclone -p rclone.json -O - 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);print("v%s-%s"%(d["version"],d["rev"]))' || true)
+          A=$(gh release download rclone -p rclone.json -O - 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);print("v%s-%s"%(d["version"],d["rev"]) if "windows-amd64" in d and "linux-amd64" in d else "")' || true)
           echo "Publicada: $A · Última: $N-$R"; echo "tag=$N" >> $GITHUB_OUTPUT
           [ "$A" = "$N-$R" ] || echo "nuevo=si" >> $GITHUB_OUTPUT
       - uses: actions/setup-go@v6
