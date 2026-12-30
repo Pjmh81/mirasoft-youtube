@@ -1,0 +1,39 @@
+name: RClone con TeraBox
+on:
+  push: { branches: [main], paths: ['rclone/**', '.github/workflows/rclone.yml'] }
+  schedule: [{ cron: '41 */6 * * *' }]
+  workflow_dispatch:
+permissions: { contents: write, actions: write }
+concurrency: rclone
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - name: ¿Hay versión nueva?
+        id: v
+        run: |
+          N=$(gh api repos/rclone/rclone/releases/latest --jq .tag_name)
+          [[ "$N" =~ ^v[0-9]+(\.[0-9]+)+$ ]] || { echo "Versión rara: $N"; exit 1; }
+          R=$(sed -n 's/.*REV=\([0-9]*\).*/\1/p' rclone/construir.sh | head -1)
+          A=$(gh release download rclone -p rclone.json -O - 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);print("v%s-%s"%(d["version"],d["rev"]))' || true)
+          echo "Publicada: $A · Última: $N-$R"; echo "tag=$N" >> $GITHUB_OUTPUT
+          [ "$A" = "$N-$R" ] || echo "nuevo=si" >> $GITHUB_OUTPUT
+      - uses: actions/setup-go@v6
+        if: steps.v.outputs.nuevo == 'si'
+        with: { go-version: stable, cache: false }
+      - if: steps.v.outputs.nuevo == 'si'
+        run: ./rclone/construir.sh "${{ steps.v.outputs.tag }}"
+      - name: Publicar
+        if: steps.v.outputs.nuevo == 'si'
+        run: |
+          # «latest» sigue siendo del motor de YouTube; aquí se renueva siempre la misma publicación
+          gh release view rclone >/dev/null 2>&1 || gh release create rclone --latest=false --title "RClone con TeraBox" --notes "RClone (MIT) y el módulo TeraBox de x1arch/rclone. Se renueva solo."
+          gh release upload rclone salida-rclone/*.gz --clobber
+          gh release upload rclone salida-rclone/rclone.json --clobber      # al final: así nunca apunta a un archivo que aún no está
+          # solo se guardan los de la versión actual
+          for f in $(gh release view rclone --json assets --jq '.assets[].name' | grep '\.gz$'); do grep -q "$f" salida-rclone/rclone.json || gh release delete-asset rclone "$f" -y; done
+      - name: Mantener activa la programación
+        if: github.event_name == 'schedule'
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/rclone.yml/enable" || true
