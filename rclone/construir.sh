@@ -1,7 +1,7 @@
 #!/bin/bash
 # RClone oficial + TeraBox, para las apps MiraSoft. Uso: rclone/construir.sh v1.77.0  →  salida-rclone/
 set -e
-V=${1:?version}; REV=1        # subir REV si cambia rclone/terabox
+V=${1:?version}; REV=2        # subir REV si cambia rclone/terabox
 RAIZ=$(cd "$(dirname "$0")/.." && pwd); SRC=${SRC:-$(mktemp -d)/src}; OUT=$RAIZ/salida-rclone
 [ -d "$SRC" ] || git clone -q --depth 1 -b "$V" https://github.com/rclone/rclone "$SRC"
 rm -rf "$OUT"; mkdir -p "$OUT"; cd "$SRC"; mkdir -p backend/terabox msb; cp -r "$RAIZ"/rclone/terabox/* backend/terabox/

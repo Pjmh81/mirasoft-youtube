@@ -710,7 +710,7 @@ func (o *Object) Open(ctx context.Context, options ...fs.OpenOption) (in io.Read
 	// La cabecera cifrada (32 bytes) se pide en cada salto y nunca cambia: se recuerda.
 	header := msbIsHeader(options)
 	if header {
-		if h, ok := msbHeaders.Load(o.id); ok {
+		if h, ok := msbHeaders.Load(o.msbKey()); ok {
 			return io.NopCloser(bytes.NewReader(h.([]byte))), nil
 		}
 	}
@@ -737,14 +737,17 @@ func (o *Object) Open(ctx context.Context, options ...fs.OpenOption) (in io.Read
 			return nil, err
 		}
 		if len(h) == 32 {
-			msbHeaders.Store(o.id, h)
+			msbHeaders.Store(o.msbKey(), h)
 		}
 		return io.NopCloser(bytes.NewReader(h)), nil
 	}
 	return resp.Body, nil
 }
 
-var msbHeaders sync.Map // id del archivo → sus primeros 32 bytes
+var msbHeaders sync.Map // cuenta e id del archivo → sus primeros 32 bytes
+
+// msbKey lleva también la cuenta: dos cuentas de TeraBox pueden dar el mismo id a archivos distintos.
+func (o *Object) msbKey() string { return o.fs.name + "\x00" + strconv.FormatUint(o.id, 10) }
 
 func msbIsHeader(options []fs.OpenOption) bool {
 	for _, option := range options {

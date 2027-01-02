@@ -60,6 +60,7 @@ func (f *Fs) apiExec(ctx context.Context, opts *rest.Opts, res any) error {
 	opts.IgnoreStatus = true
 
 	retry := 0
+	sites := 0 // MSB: sitios de TeraBox probados ante un -6
 
 retry:
 	if !f.notFirstRun {
@@ -136,7 +137,7 @@ retry:
 
 				retry++
 				goto retry
-			} else if prefix, ok := resp.Header["Url-Domain-Prefix"]; ok && len(prefix) > 0 && api.ErrIsNum(err, -6) { // for some accounts base url can be different, then for others, update it
+			} else if prefix, ok := resp.Header["Url-Domain-Prefix"]; ok && len(prefix) > 0 && prefix[0] != "" && retry < 3 && api.ErrIsNum(err, -6) { // for some accounts base url can be different, then for others, update it
 				purl, err := url.Parse(f.baseURL)
 				if err != nil {
 					return err
@@ -154,8 +155,26 @@ retry:
 					debug(f.opt, 1, "Can't save new baseURL %s to config, %s", newBaseURL, err)
 				}
 
+				f.baseURL = newBaseURL
 				retry++
 				goto retry
+			} else if api.ErrIsNum(err, -6) && opts.Method == http.MethodGet && ctx.Err() == nil {
+				// MSB: "-6" no siempre es una sesión cerrada. TeraBox lo da también de paso, o si la
+				// dirección guardada de esta cuenta ya no es la suya. Se espera y se prueba en sus otros sitios.
+				if next := f.msbNextSite(sites); next != "" {
+					sites++
+					select {
+					case <-ctx.Done():
+						return ctx.Err()
+					case <-time.After(time.Duration(sites) * msbSiteWait):
+					}
+					f.client.SetRoot(next)
+					goto retry
+				}
+				f.client.SetRoot(f.baseURL)
+			}
+			if sites > 0 && !api.ErrIsNum(err, -6) {
+				f.msbKeepSite(sites)
 			}
 		} else {
 			return fmt.Errorf("response have no api error interface")
